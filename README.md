@@ -8,11 +8,13 @@ telemetry or ads) and swaps the tiling-first workflow for a familiar one.
 It installs on top of a normal Omarchy install, keeps Omarchy's own updates,
 and uninstalls cleanly.
 
-![Dragging windows to the screen edges to snap them, then opening the Start menu and the tray pop-up](docs/demo.gif)
+![Dragging windows to the screen edges, with an outline showing where each will snap, then opening the Start menu and the tray pop-up](docs/demo.gif)
 
-| Drag to snap | Start menu | Tray pop-up |
-|---|---|---|
-| ![Three windows snapped to a half and two quarters](docs/snapped.jpg) | ![The Start menu open over the taskbar](docs/start.jpg) | ![The hidden-icons pop-up above the taskbar](docs/tray.jpg) |
+| Snap preview | Snapped |
+|---|---|
+| ![An outline showing where a dragged window will snap](docs/preview.jpg) | ![Three windows snapped to a half and two quarters](docs/snapped.jpg) |
+| **Start menu** | **Tray pop-up** |
+| ![The Start menu open over the taskbar](docs/start.jpg) | ![The hidden-icons pop-up above the taskbar](docs/tray.jpg) |
 
 ## What you get
 
@@ -30,7 +32,8 @@ and uninstalls cleanly.
   There is one desktop instead of workspaces.
 - **Drag to snap**: drag a window by its title bar to the left or right edge
   for half the screen, to a corner for a quarter, or to the top to maximize.
-  Drag it away again and it gets its old size back.
+  An outline shows where it will land before you let go. Drag it away again
+  and it gets its old size back.
 - **Familiar keys**:
 
   | Key | Does |
@@ -90,7 +93,7 @@ Bar widgets can be moved, added or removed like any other Omarchy widget.
 |---|---|
 | `~/.config/hypr/familiar.lua` | Shortcuts, snapping, gestures, look, title bars. Loaded by one line at the end of `hyprland.lua` |
 | `~/.config/omarchy/shell.json` | Bar at the bottom, taskbar layout, dock off |
-| `~/.config/omarchy/plugins/familiar.*` | Start button, Start menu, taskbar, tray, Quick Settings |
+| `~/.config/omarchy/plugins/familiar.*` | Start button, Start menu, taskbar, tray, Quick Settings, snap preview |
 | `~/.config/omarchy/themes/enterprise` | The theme. Its wallpapers are downloaded from Wallhaven at install time |
 | `~/.config/fontconfig/conf.d/40-familiar-shell-sans.conf` | Sans-serif font for the shell only |
 | `~/.local/share/omarchy-familiar` | Window helper scripts |
@@ -100,7 +103,6 @@ Nothing in `/usr/share/omarchy` is touched.
 
 ## Known gaps
 
-- Drag snapping has no preview outline yet: the window snaps when you let go.
 - The tray and Start button are adapted from Omarchy's own widgets. A big
   Omarchy update can need a matching update here.
 
