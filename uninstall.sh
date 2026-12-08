@@ -19,6 +19,15 @@ warn() { printf '\033[1;33m==>\033[0m %s\n' "$*" >&2; }
 
 setting() { [[ -f $BACKUP/settings ]] && sed -n "s/^$1=//p" "$BACKUP/settings" | head -1; }
 
+# Omarchy's commands announce each setting they change with a pop-up. This
+# script prints what it does, so a no-op notifier first on PATH keeps them
+# quiet for this run only.
+QUIET=$(mktemp -d)
+trap 'rm -rf "$QUIET"' EXIT
+printf '#!/bin/sh\nexit 0\n' >"$QUIET/omarchy-notification-send"
+chmod +x "$QUIET/omarchy-notification-send"
+PATH="$QUIET:$PATH"
+
 say "Removing the Hyprland layer"
 if [[ -f $HYPR/hyprland.lua ]]; then
   tmp=$(mktemp "$HYPR/hyprland.lua.XXXXXX")

@@ -48,6 +48,15 @@ for tool in jq hyprctl curl; do command -v "$tool" >/dev/null || die "Missing '$
 [[ -f $HYPR/hyprland.lua ]] || die "No $HYPR/hyprland.lua. This layer needs Omarchy's Lua Hyprland config (Omarchy 4.6 or newer)."
 [[ -f $SHELL_JSON ]] || die "No $SHELL_JSON. Is the Omarchy shell set up?"
 
+# Omarchy's commands announce each setting they change with a pop-up. This
+# script prints what it does, so a no-op notifier first on PATH keeps them
+# quiet for this run only.
+QUIET=$(mktemp -d)
+trap 'rm -rf "$QUIET"' EXIT
+printf '#!/bin/sh\nexit 0\n' >"$QUIET/omarchy-notification-send"
+chmod +x "$QUIET/omarchy-notification-send"
+PATH="$QUIET:$PATH"
+
 say "Installing omarchy-familiar $VERSION"
 
 # ── Remember how things were, once, so uninstall can put them back ───
