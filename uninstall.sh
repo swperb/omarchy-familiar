@@ -42,11 +42,17 @@ for plugin in "$OMA"/plugins/familiar.*/; do
   [[ -d $plugin ]] && rm -rf "$plugin"
 done
 
+# The default first: it saves the current layout of busy workspaces, which
+# the restored files then replace with what they had before the install.
+layout=$(setting layout); [[ -n $layout ]] && omarchy hyprland workspace layout default "$layout" >/dev/null 2>&1 || true
+rm -f "$HOME/.local/state/omarchy/workspace-layouts"/[0-9]*.lua
 if [[ -d $BACKUP/workspace-layouts ]]; then
   rm -rf "$HOME/.local/state/omarchy/workspace-layouts"
   cp -a "$BACKUP/workspace-layouts" "$HOME/.local/state/omarchy/workspace-layouts"
+  for mode_file in "$HOME/.local/state/omarchy/workspace-layouts"/[0-9]*.lua; do
+    [[ -f $mode_file ]] && hyprctl eval "$(cat "$mode_file")" >/dev/null 2>&1 || true
+  done
 fi
-layout=$(setting layout); [[ -n $layout ]] && omarchy hyprland workspace layout default "$layout" >/dev/null 2>&1 || true
 corners=$(setting corners); [[ -n $corners ]] && omarchy hyprland corners "$corners" >/dev/null 2>&1 || true
 transparency=$(setting transparency); [[ -n $transparency ]] && omarchy hyprland window transparency "$transparency" >/dev/null 2>&1 || true
 

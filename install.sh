@@ -119,6 +119,16 @@ fi
 
 # Floating, opaque, square windows on one desktop.
 omarchy hyprland workspace layout default floating >/dev/null || warn "Couldn't set floating windows."
+# Omarchy keeps the layout of a workspace that has windows on it (this
+# terminal's, at least) as that workspace's own. Float those too: the
+# backup above has the originals for uninstall.
+layouts="$HOME/.local/state/omarchy/workspace-layouts"
+for mode_file in "$layouts"/[0-9]*.lua; do
+  [[ -f $mode_file ]] || continue
+  ws=$(basename "$mode_file" .lua)
+  hyprctl eval "o.workspace_mode({ workspace = \"$ws\", mode = \"floating\" })" >/dev/null 2>&1 || true
+  rm -f "$mode_file"
+done
 omarchy hyprland window transparency opaque >/dev/null || true
 omarchy hyprland corners sharp >/dev/null || true
 
