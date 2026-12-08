@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "familiar.quick",
+  "name": "Quick Settings",
+  "version": "1.0.0",
+  "author": "omarchy-familiar",
+  "description": "Windows-style Quick Settings: network, volume and battery in one button with a flyout",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Quick Settings",
+    "description": "Network, volume and battery in one button",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

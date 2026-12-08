@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "familiar.tray",
+  "name": "System tray",
+  "version": "1.0.0",
+  "author": "omarchy-familiar",
+  "description": "System tray with a Windows-style overflow pop-up",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Tray.qml"
+  },
+  "barWidget": {
+    "displayName": "System tray",
+    "description": "System tray with a Windows-style overflow pop-up",
+    "category": "Status",
+    "allowMultiple": false
+  }
+}

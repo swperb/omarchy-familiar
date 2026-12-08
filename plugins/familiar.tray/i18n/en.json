@@ -1,0 +1,17 @@
+{
+  "overflow.manage": "Choose which icons show on the taskbar",
+  "widget.omarchy.elsewhen": "Time zones",
+  "widget.omarchy.weather": "Weather",
+  "widget.omarchy.system-update": "Update available",
+  "widget.omarchy.tailscale": "Tailscale",
+  "widget.omarchy.camera": "Camera",
+  "widget.omarchy.keyboard-layout": "Keyboard layout",
+  "widget.omarchy.agents": "Agents",
+  "widget.omarchy.bluetooth": "Bluetooth",
+  "widget.omarchy.mv7plus": "MV7+ microphone",
+  "widget.omarchy.audio": "Sound",
+  "widget.omarchy.network": "Network",
+  "widget.omarchy.monitor": "Display",
+  "widget.omarchy.power": "Battery",
+  "widget.superwhisper.panel": "Superwhisper"
+}

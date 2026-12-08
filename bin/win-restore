@@ -1,0 +1,49 @@
+#!/bin/bash
+# Bring a minimized window back to the current workspace, Windows-style: it
+# rises from the taskbar at a third of its size, growing and fading in to
+# where it was. Usage: win-restore <window-address>
+set -uo pipefail
+ADDRESS=${1:?usage: win-restore <window-address>}
+W="window = \"address:$ADDRESS\""
+d() { hyprctl dispatch "$1" >/dev/null; }
+
+win=$(hyprctl clients -j | jq --arg a "$ADDRESS" 'first(.[] | select(.address == $a)) // empty')
+[[ -n $win ]] || exit 1
+read -r x y w h floating fullscreen < <(jq -r '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1]) \(.floating) \(.fullscreen)"' <<<"$win")
+
+mon=$(hyprctl monitors -j | jq '.[] | select(.focused)')
+ws=$(jq -r '.activeWorkspace.id' <<<"$mon")
+[[ $ws =~ ^[0-9]+$ ]] || ws=1
+
+STATE=${XDG_RUNTIME_DIR:-/tmp}/win-minimize
+[[ -r $STATE/$ADDRESS ]] && read -r x y w h <"$STATE/$ADDRESS"
+rm -f "$STATE/$ADDRESS"
+
+animate=0
+[[ ${WIN_ANIMATE:-1} == 1 ]] && hyprctl getoption animations:enabled | grep -qE "int: 1|bool: true" && animate=1
+
+if (( animate )); then
+  d "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", $W })"
+  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"0\", $W })"
+  if [[ $floating == true && $fullscreen == 0 ]]; then
+    read -r my mh scale rb < <(jq -r '"\(.y) \(.height) \(.scale) \(.reserved[3])"' <<<"$mon")
+    bottom=$(awk -v y="$my" -v h="$mh" -v s="$scale" -v r="$rb" 'BEGIN{printf "%d", y + h/s - r}')
+    sw=$((w / 3)); sh=$((h / 3))
+    d "hl.dsp.window.resize({ x = $sw, y = $sh, relative = false, $W })"
+    d "hl.dsp.window.move({ x = $((x + (w - sw) / 2)), y = $((bottom - sh)), relative = false, $W })"
+  fi
+fi
+
+d "hl.dsp.window.move({ workspace = \"$ws\", $W })"
+d "hl.dsp.focus({ $W })"
+d "hl.dsp.window.alter_zorder({ mode = \"top\", $W })"
+
+if (( animate )); then
+  sleep 0.04
+  d "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", $W })"
+  if [[ $floating == true && $fullscreen == 0 ]]; then
+    d "hl.dsp.window.resize({ x = $w, y = $h, relative = false, $W })"
+    d "hl.dsp.window.move({ x = $x, y = $y, relative = false, $W })"
+  fi
+  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"unset\", $W })"
+fi

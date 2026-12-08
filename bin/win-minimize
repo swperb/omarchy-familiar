@@ -1,0 +1,58 @@
+#!/bin/bash
+# Minimize a window (active one by default) to special:minimized, where the
+# taskbar shows it and brings it back. Same as omarchy-hyprland-window-minimize
+# minus its "no dock, no minimize" check: the taskbar plays the dock's part.
+#
+# Windows-style motion: a floating window shrinks toward the taskbar while it
+# fades, then is put away at its real size so it comes back as it was
+# (win-restore plays the same motion in reverse). WIN_ANIMATE=0 skips it.
+set -uo pipefail
+if [[ -n ${1:-} ]]; then
+  ADDRESS=$1
+else
+  ADDRESS=$(hyprctl activewindow -j | jq -r '.address // empty')
+fi
+[[ -n $ADDRESS ]] || exit 1
+
+win=$(hyprctl clients -j | jq --arg a "$ADDRESS" 'first(.[] | select(.address == $a)) // empty')
+[[ -n $win ]] || exit 1
+WORKSPACE=$(jq -r '.workspace.id' <<<"$win")
+[[ $WORKSPACE =~ ^[0-9]+$ && $WORKSPACE -ge 1 ]] || exit 1
+read -r x y w h floating fullscreen mon_id < <(jq -r '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1]) \(.floating) \(.fullscreen) \(.monitor)"' <<<"$win")
+
+W="window = \"address:$ADDRESS\""
+d() { hyprctl dispatch "$1" >/dev/null; }
+
+STATE=${XDG_RUNTIME_DIR:-/tmp}/win-minimize
+mkdir -p "$STATE"
+echo "$x $y $w $h" >"$STATE/$ADDRESS"
+
+d "hl.dsp.window.tag({ tag = \"+omarchy-minimized-from-$WORKSPACE\", $W })"
+
+if [[ ${WIN_ANIMATE:-1} == 1 ]] && hyprctl getoption animations:enabled | grep -qE "int: 1|bool: true"; then
+  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"0\", $W })"
+  if [[ $floating == true && $fullscreen == 0 ]]; then
+    # Shrink to a third, centered on the window, down at the taskbar.
+    read -r my mh scale rb < <(hyprctl monitors -j | jq -r --argjson id "$mon_id" '.[] | select(.id == $id) | "\(.y) \(.height) \(.scale) \(.reserved[3])"')
+    bottom=$(awk -v y="$my" -v h="$mh" -v s="$scale" -v r="$rb" 'BEGIN{printf "%d", y + h/s - r}')
+    sw=$((w / 3)); sh=$((h / 3))
+    d "hl.dsp.window.resize({ x = $sw, y = $sh, relative = false, $W })"
+    d "hl.dsp.window.move({ x = $((x + (w - sw) / 2)), y = $((bottom - sh)), relative = false, $W })"
+  fi
+  sleep 0.17
+  # Put it away without further animation, back at its own size.
+  d "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", $W })"
+  d "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, $W })"
+  if [[ $floating == true && $fullscreen == 0 ]]; then
+    d "hl.dsp.window.resize({ x = $w, y = $h, relative = false, $W })"
+    d "hl.dsp.window.move({ x = $x, y = $y, relative = false, $W })"
+  fi
+  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"unset\", $W })"
+  ( sleep 0.3; d "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", $W })" ) &
+else
+  d "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, $W })"
+fi
+
+# Focus would otherwise stay with the minimized window, and the next window
+# opened would join it on the hidden workspace.
+d "hl.dsp.focus({ workspace = \"$WORKSPACE\" })"

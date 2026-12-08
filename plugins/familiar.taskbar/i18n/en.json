@@ -1,0 +1,10 @@
+{
+  "launch": "Open %1",
+  "newWindow": "New window",
+  "close": "Close window",
+  "closeAll": { "one": "Close window", "other": "Close all %1 windows" },
+  "pin": "Pin to taskbar",
+  "unpin": "Unpin from taskbar",
+  "minimize": "Minimize",
+  "restore": "Restore"
+}

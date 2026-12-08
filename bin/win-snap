@@ -1,0 +1,113 @@
+#!/bin/bash
+# Windows-style window snapping for floating workspaces.
+#   win-snap left|right|up|down
+# left/right : snap to that half; pressing again from a half moves toward the other side
+#              (like Windows: right half + Left restores, then snaps left).
+# up         : from a bottom quarter -> that half; from a half -> top quarter; else maximize.
+# down       : from maximized -> restore; from a half -> bottom quarter; else minimize.
+
+BIN=$(dirname "$(readlink -f "$0")")
+set -euo pipefail
+DIR=${1:?usage: win-snap left|right|up|down}
+DOCK_ROOM=${WIN_SNAP_DOCK_ROOM:-68}   # logical px kept clear for the bottom dock
+STATE=${XDG_RUNTIME_DIR:-/tmp}/win-snap
+mkdir -p "$STATE"
+
+win=$(hyprctl activewindow -j)
+addr=$(jq -r '.address // empty' <<<"$win")
+[[ -n $addr ]] || exit 0
+fullscreen=$(jq -r '.fullscreen' <<<"$win")
+mon_id=$(jq -r '.monitor' <<<"$win")
+mon=$(hyprctl monitors -j | jq --argjson id "$mon_id" '.[] | select(.id == $id)')
+
+read -r mx my mw mh scale transform rl rt rr rb < <(jq -r '[.x,.y,.width,.height,.scale,.transform,.reserved[0],.reserved[1],.reserved[2],.reserved[3]] | @tsv' <<<"$mon")
+lw=$(awk -v w="$mw" -v s="$scale" 'BEGIN{printf "%d", w/s}')
+lh=$(awk -v h="$mh" -v s="$scale" 'BEGIN{printf "%d", h/s}')
+(( transform % 2 == 1 )) && { t=$lw; lw=$lh; lh=$t; }
+
+# Keep clear of the dock when it sits at the bottom and nothing else reserves that edge.
+dock_pos=$(jq -r '.dock.position // "bottom"' ~/.config/omarchy/shell.json 2>/dev/null || echo bottom)
+dock_vis=$(jq -r '.dock.visibility // "first-app"' ~/.config/omarchy/shell.json 2>/dev/null || echo first-app)
+if [[ $dock_pos == bottom && $dock_vis == always ]] && (( rb < DOCK_ROOM )); then rb=$DOCK_ROOM; fi
+
+ax=$((mx + rl)); ay=$((my + rt)); aw=$((lw - rl - rr)); ah=$((lh - rt - rb))
+hw=$((aw / 2)); hh=$((ah / 2))
+
+titlebar=0
+if hyprctl getoption plugin:hyprbars:enabled 2>/dev/null | grep -q "true"; then titlebar=$(hyprctl getoption plugin:hyprbars:bar_height 2>/dev/null | awk "/int:/{print \$2}"); fi
+[[ $titlebar =~ ^[0-9]+$ ]] || titlebar=0
+
+slot_file="$STATE/${addr}.slot"
+saved_file="$STATE/${addr}.geom"
+slot=$(cat "$slot_file" 2>/dev/null || echo none)
+
+save_restore_geometry() {
+  # Remember the free-floating size the first time a window is snapped.
+  if [[ $slot == none ]]; then
+    jq -r '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' <<<"$win" >"$saved_file"
+  fi
+}
+
+place() { # x y w h slot
+  save_restore_geometry
+  [[ $fullscreen != 0 ]] && hyprctl dispatch "hl.dsp.window.fullscreen({ mode = 'maximized', action = 'unset' })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.float({ action = 'on' })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.resize({ x = $3, y = $(($4 - titlebar)), relative = false })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $1, y = $(($2 + titlebar)), relative = false })" >/dev/null
+  echo "$5" >"$slot_file"
+}
+
+restore() {
+  [[ $fullscreen != 0 ]] && hyprctl dispatch "hl.dsp.window.fullscreen({ mode = 'maximized', action = 'unset' })" >/dev/null
+  if [[ -r $saved_file ]]; then
+    read -r x y w h <"$saved_file"
+    hyprctl dispatch "hl.dsp.window.resize({ x = $w, y = $h, relative = false })" >/dev/null
+    hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false })" >/dev/null
+  fi
+  rm -f "$slot_file" "$saved_file"
+}
+
+maximize() {
+  save_restore_geometry
+  hyprctl dispatch "hl.dsp.window.fullscreen({ mode = 'maximized', action = 'set' })" >/dev/null
+  echo max >"$slot_file"
+}
+
+[[ $fullscreen != 0 && $slot != max ]] && slot=max
+
+case $DIR in
+  left)
+    case $slot in
+      right) restore ;;
+      tr) place "$ax" "$ay" "$hw" "$hh" tl ;;
+      br) place "$ax" "$((ay + hh))" "$hw" "$hh" bl ;;
+      *) place "$ax" "$ay" "$hw" "$ah" left ;;
+    esac ;;
+  right)
+    case $slot in
+      left) restore ;;
+      tl) place "$((ax + hw))" "$ay" "$hw" "$hh" tr ;;
+      bl) place "$((ax + hw))" "$((ay + hh))" "$hw" "$hh" br ;;
+      *) place "$((ax + hw))" "$ay" "$hw" "$ah" right ;;
+    esac ;;
+  up)
+    case $slot in
+      left) place "$ax" "$ay" "$hw" "$hh" tl ;;
+      right) place "$((ax + hw))" "$ay" "$hw" "$hh" tr ;;
+      bl) place "$ax" "$ay" "$hw" "$ah" left ;;
+      br) place "$((ax + hw))" "$ay" "$hw" "$ah" right ;;
+      max) ;;
+      *) maximize ;;
+    esac ;;
+  down)
+    case $slot in
+      max) restore ;;
+      left) place "$ax" "$((ay + hh))" "$hw" "$hh" bl ;;
+      right) place "$((ax + hw))" "$((ay + hh))" "$hw" "$hh" br ;;
+      tl) place "$ax" "$ay" "$hw" "$ah" left ;;
+      tr) place "$((ax + hw))" "$ay" "$hw" "$ah" right ;;
+      none) "$BIN/win-minimize" ;;
+      *) restore ;;
+    esac ;;
+  *) echo "usage: win-snap left|right|up|down" >&2; exit 1 ;;
+esac

@@ -1,0 +1,20 @@
+{
+  "wifi": "Wi-Fi",
+  "ethernet": "Ethernet",
+  "bluetooth": "Bluetooth",
+  "nightLight": "Night light",
+  "dnd": "Do not disturb",
+  "stayAwake": "Stay awake",
+  "sound": "Sound output",
+  "on": "On",
+  "off": "Off",
+  "notConnected": "Not connected",
+  "connected": "Connected",
+  "brightness": "Brightness",
+  "volume": "Volume",
+  "battery": "%1%",
+  "charging": "%1% · charging",
+  "pluggedIn": "Plugged in",
+  "settings": "All settings",
+  "tooltip": "Quick settings"
+}

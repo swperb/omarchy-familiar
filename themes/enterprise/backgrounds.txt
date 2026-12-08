@@ -1,0 +1,5 @@
+# file  source (downloaded at install time; each image keeps its uploader's terms)
+1-horizon.jpg  https://w.wallhaven.cc/full/ym/wallhaven-ymyxog.jpg
+2-abstract.jpg https://w.wallhaven.cc/full/13/wallhaven-13w683.jpg
+3-wave.jpg     https://w.wallhaven.cc/full/5d/wallhaven-5dy585.jpg
+4-crest.jpg    https://w.wallhaven.cc/full/zx/wallhaven-zxgy8o.jpg

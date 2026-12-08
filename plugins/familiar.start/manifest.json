@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "familiar.start",
+  "name": "Start",
+  "version": "1.0.0",
+  "author": "omarchy-familiar",
+  "description": "Windows-style Start menu: search, pinned apps, all apps, Omarchy settings and power",
+  "kinds": [
+    "menu"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "menu": "Start.qml"
+  }
+}

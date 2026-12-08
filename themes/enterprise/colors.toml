@@ -1,0 +1,34 @@
+# Enterprise — a flat, Windows 11 dark-mode inspired palette.
+mode = "dark"
+
+accent = "#4cc2ff"
+selection = "#0f3a5f"
+muted = "#3a3a3a"
+
+background = "#202020"
+dark_background = "#1c1c1c"
+darker_background = "#171717"
+lighter_background = "#2c2c2c"
+
+foreground = "#f3f3f3"
+dark_foreground = "#9d9d9d"
+light_foreground = "#d0d0d0"
+bright_foreground = "#ffffff"
+
+hyprland_active_border = "rgba(4cc2ffff)"
+
+red = "#f1707b"
+yellow = "#f9d66f"
+orange = "#f7a35c"
+green = "#6ccb5f"
+cyan = "#3fd0d4"
+blue = "#5b9dff"
+magenta = "#c586e6"
+brown = "#c08a5f"
+
+bright_red = "#ff99a4"
+bright_yellow = "#ffe59a"
+bright_green = "#9be38f"
+bright_cyan = "#7fe6e8"
+bright_blue = "#8fbcff"
+bright_magenta = "#ddb0f5"

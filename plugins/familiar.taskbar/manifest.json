@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "familiar.taskbar",
+  "name": "Taskbar",
+  "version": "1.0.0",
+  "author": "omarchy-familiar",
+  "description": "Windows-style taskbar: pinned apps and one button per open window",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Taskbar",
+    "description": "Pinned apps and open windows, Windows style",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

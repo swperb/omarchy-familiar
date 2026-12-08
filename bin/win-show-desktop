@@ -1,0 +1,20 @@
+#!/bin/bash
+# Windows-style Super+D: minimize every window on the current workspace;
+# press again (with nothing new opened) to bring the same windows back.
+BIN=$(dirname "$(readlink -f "$0")")
+set -euo pipefail
+STATE=${XDG_RUNTIME_DIR:-/tmp}/win-show-desktop
+ws=$(hyprctl activeworkspace -j | jq -r '.id')
+
+visible=$(hyprctl clients -j | jq -r --argjson ws "$ws" \
+  '.[] | select(.workspace.id == $ws and .mapped and (.hidden | not)) | .address')
+
+if [[ -n $visible ]]; then
+  printf '%s\n' $visible >"$STATE"
+  for addr in $visible; do "$BIN/win-minimize" "$addr" & done
+  wait
+elif [[ -s $STATE ]]; then
+  while read -r addr; do "$BIN/win-restore" "$addr" & done <"$STATE"
+  wait
+  rm -f "$STATE"
+fi
