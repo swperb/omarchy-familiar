@@ -8,6 +8,12 @@ telemetry or ads) and swaps the tiling-first workflow for a familiar one.
 It installs on top of a normal Omarchy install, keeps Omarchy's own updates,
 and uninstalls cleanly.
 
+![Dragging windows to the screen edges to snap them, then opening the Start menu and the tray pop-up](docs/demo.gif)
+
+| Drag to snap | Start menu | Tray pop-up |
+|---|---|---|
+| ![Three windows snapped to a half and two quarters](docs/snapped.jpg) | ![The Start menu open over the taskbar](docs/start.jpg) | ![The hidden-icons pop-up above the taskbar](docs/tray.jpg) |
+
 ## What you get
 
 - **Taskbar at the bottom**: pinned apps plus one icon per open window. Click
@@ -22,6 +28,9 @@ and uninstalls cleanly.
 - **Windows the Windows way**: floating and resizable, with title bars that
   show the app name at the top left and minimize/maximize/close at the right.
   There is one desktop instead of workspaces.
+- **Drag to snap**: drag a window by its title bar to the left or right edge
+  for half the screen, to a corner for a quarter, or to the top to maximize.
+  Drag it away again and it gets its old size back.
 - **Familiar keys**:
 
   | Key | Does |
@@ -70,6 +79,7 @@ familiar_bindings = false   -- keep Omarchy's keyboard shortcuts
 familiar_gestures = false   -- keep Omarchy's workspace swipes
 familiar_look = false       -- keep Omarchy's gaps, borders and animations
 familiar_titlebars = false  -- keep Omarchy's title bars
+familiar_snap_drag = false  -- no snapping when a window is dragged to an edge
 ```
 
 Bar widgets can be moved, added or removed like any other Omarchy widget.
@@ -90,8 +100,7 @@ Nothing in `/usr/share/omarchy` is touched.
 
 ## Known gaps
 
-- Dragging a window to a screen edge doesn't snap it to half the screen yet.
-  Use Super + arrows.
+- Drag snapping has no preview outline yet: the window snaps when you let go.
 - The tray and Start button are adapted from Omarchy's own widgets. A big
   Omarchy update can need a matching update here.
 
