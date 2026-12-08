@@ -5,10 +5,12 @@
 #              (like Windows: right half + Left restores, then snaps left).
 # up         : from a bottom quarter -> that half; from a half -> top quarter; else maximize.
 # down       : from maximized -> restore; from a half -> bottom quarter; else minimize.
+#   win-snap zone left|right|tl|tr|bl|br|max   (dropped on a screen edge)
+#   win-snap unsnap X Y   (dragged away from a snap: old size, title bar under X,Y)
 
 BIN=$(dirname "$(readlink -f "$0")")
 set -euo pipefail
-DIR=${1:?usage: win-snap left|right|up|down}
+DIR=${1:?usage: win-snap left|right|up|down | zone Z | unsnap X Y}
 DOCK_ROOM=${WIN_SNAP_DOCK_ROOM:-68}   # logical px kept clear for the bottom dock
 STATE=${XDG_RUNTIME_DIR:-/tmp}/win-snap
 mkdir -p "$STATE"
@@ -42,8 +44,11 @@ saved_file="$STATE/${addr}.geom"
 slot=$(cat "$slot_file" 2>/dev/null || echo none)
 
 save_restore_geometry() {
-  # Remember the free-floating size the first time a window is snapped.
-  if [[ $slot == none ]]; then
+  # Remember the free-floating size the first time a window is snapped
+  # (a drag passes where it started as "zone Z X Y W H").
+  if [[ $slot == none && -n ${SNAP_FROM:-} ]]; then
+    echo "$SNAP_FROM" >"$saved_file"
+  elif [[ $slot == none ]]; then
     jq -r '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' <<<"$win" >"$saved_file"
   fi
 }
@@ -76,6 +81,30 @@ maximize() {
 [[ $fullscreen != 0 && $slot != max ]] && slot=max
 
 case $DIR in
+  zone)
+    [[ $# -ge 6 ]] && SNAP_FROM="$3 $4 $5 $6"
+    case ${2:-} in
+      left) place "$ax" "$ay" "$hw" "$ah" left ;;
+      right) place "$((ax + hw))" "$ay" "$hw" "$ah" right ;;
+      tl) place "$ax" "$ay" "$hw" "$hh" tl ;;
+      tr) place "$((ax + hw))" "$ay" "$hw" "$hh" tr ;;
+      bl) place "$ax" "$((ay + hh))" "$hw" "$hh" bl ;;
+      br) place "$((ax + hw))" "$((ay + hh))" "$hw" "$hh" br ;;
+      max) [[ $slot == max ]] || maximize ;;
+      *) echo "win-snap zone: unknown zone '${2:-}'" >&2; exit 1 ;;
+    esac ;;
+  unsnap)
+    cx=${2:?x}; cy=${3:?y}
+    if [[ $slot != none && $slot != max && -r $saved_file ]]; then
+      read -r _ _ w h <"$saved_file"
+      x=$((cx - w / 2))
+      (( x < ax )) && x=$ax
+      (( x + w > ax + aw )) && x=$((ax + aw - w))
+      y=$((cy + titlebar / 2))
+      hyprctl dispatch "hl.dsp.window.resize({ x = $w, y = $h, relative = false })" >/dev/null
+      hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false })" >/dev/null
+    fi
+    rm -f "$slot_file" "$saved_file" ;;
   left)
     case $slot in
       right) restore ;;
@@ -109,5 +138,5 @@ case $DIR in
       none) "$BIN/win-minimize" ;;
       *) restore ;;
     esac ;;
-  *) echo "usage: win-snap left|right|up|down" >&2; exit 1 ;;
+  *) echo "usage: win-snap left|right|up|down | zone Z | unsnap X Y" >&2; exit 1 ;;
 esac

@@ -45,5 +45,5 @@ if (( animate )); then
     d "hl.dsp.window.resize({ x = $w, y = $h, relative = false, $W })"
     d "hl.dsp.window.move({ x = $x, y = $y, relative = false, $W })"
   fi
-  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"unset\", $W })"
+  d "hl.dsp.window.set_prop({ prop = \"opacity\", value = \"1\", $W })"
 fi

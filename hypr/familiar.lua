@@ -10,6 +10,7 @@
 --   familiar_gestures = false   -- keep Omarchy's workspace swipes
 --   familiar_look     = false   -- keep Omarchy's gaps, borders and animations
 --   familiar_titlebars = false  -- keep Omarchy's title bars
+--   familiar_snap_drag = false  -- no snapping when a window is dragged to an edge
 
 local HOME = os.getenv("HOME")
 local FAM = HOME .. "/.local/share/omarchy-familiar"
@@ -31,6 +32,16 @@ do
   table.insert(kept, 1, shims)
   hl.env("PATH", table.concat(kept, ":"))
 end
+
+-- Snap and minimize remember a window's old size by its address, and
+-- Hyprland hands addresses out again, so forget them when a window goes.
+hl.on("window.destroy", function(win)
+  if not win or not win.address then return end
+  local run = (os.getenv("XDG_RUNTIME_DIR") or "/tmp")
+  os.remove(run .. "/win-snap/" .. win.address .. ".slot")
+  os.remove(run .. "/win-snap/" .. win.address .. ".geom")
+  os.remove(run .. "/win-minimize/" .. win.address)
+end)
 
 -- ── Keyboard: Windows shortcuts ──────────────────────────────────────
 if on(familiar_bindings) then
@@ -60,6 +71,129 @@ if on(familiar_bindings) then
   o.bind("SUPER + E", "File explorer", { omarchy = "files" })
   o.bind("SUPER + D", "Show desktop", BIN .. "win-show-desktop")
   o.rebind("SUPER + M", "Minimize window", BIN .. "win-minimize")
+end
+
+-- ── Drag to an edge to snap ──────────────────────────────────────────
+-- Hyprland has no "drag ended" event, and the title bar keeps its clicks
+-- to itself. But it focuses the window when a drag starts and again when
+-- it ends, so a focus change starts a short watch: a timer notices the
+-- window moving (same size, new place), and the next focus of it (or a
+-- left-button release, for drags that don't start on the title bar) ends
+-- the drag. Let go against a screen edge and the window snaps: left/right
+-- edge for that half, top edge to maximize, near a corner for a quarter.
+-- Dragging a snapped window away gives it back its old size, as on Windows.
+if on(familiar_snap_drag) then
+  local EDGE = 6          -- px from the screen edge that counts as "at the edge"
+  local CORNER = 100      -- px along an edge from a corner that counts as the corner
+  local TICK = 40         -- ms between checks while watching
+  local IDLE_MS = 1500    -- stop watching a focused window that hasn't moved
+  local STALL_MS = 4000   -- stop watching a drag whose end we missed
+  local STATE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/win-snap/"
+  local watch = nil
+  local timer
+
+  local function xy(v)
+    if type(v) ~= "table" then return nil end
+    return v.x or v[1], v.y or v[2]
+  end
+
+  local function slot_of(addr)
+    local f = io.open(STATE .. addr .. ".slot", "r")
+    if not f then return "none" end
+    local s = f:read("*l") or "none"
+    f:close()
+    return s
+  end
+
+  -- The snap zone under the pointer, or nil.
+  local function zone_at(cx, cy)
+    local m = hl.get_monitor_at_cursor()
+    if not m then return nil end
+    local scale = m.scale or 1
+    local w, h = m.width / scale, m.height / scale
+    if m.transform and m.transform % 2 == 1 then w, h = h, w end
+    local left, top = m.x, m.y
+    local right, bottom = left + w, top + h
+    local atL, atR, atT = cx <= left + EDGE, cx >= right - 1 - EDGE, cy <= top + EDGE
+    if atL or atR then
+      local side = atL and "l" or "r"
+      if cy <= top + CORNER then return "t" .. side end
+      if cy >= bottom - CORNER then return "b" .. side end
+      return atL and "left" or "right"
+    end
+    if atT then
+      if cx <= left + CORNER then return "tl" end
+      if cx >= right - CORNER then return "tr" end
+      return "max"
+    end
+    return nil
+  end
+
+  local function geometry(win)
+    if not win or not win.floating or (win.fullscreen and win.fullscreen ~= 0) then return nil end
+    local x, y = xy(win.at)
+    local w, h = xy(win.size)
+    if not x or not w then return nil end
+    return x, y, w, h
+  end
+
+  local function stop()
+    watch = nil
+    if timer then timer:set_enabled(false) end
+  end
+
+  local function finish()
+    local w = watch
+    stop()
+    if not w or not w.moving then return end
+    local win = hl.get_active_window()
+    if not win or win.address ~= w.addr or not geometry(win) then return end
+    local cx, cy = xy(hl.get_cursor_pos())
+    if not cx then return end
+    local zone = zone_at(cx, cy)
+    -- Remember where the drag started, for Super+Down to go back to.
+    if zone then
+      hl.exec_cmd(string.format("%swin-snap zone %s %d %d %d %d", BIN, zone, w.sx, w.sy, w.w, w.h))
+    end
+  end
+
+  local function tick()
+    if not watch then return stop() end
+    local win = hl.get_active_window()
+    if not win or win.address ~= watch.addr then return stop() end
+    local x, y, w, h = geometry(win)
+    if not x then return stop() end
+    watch.quiet = watch.quiet + TICK
+    if math.abs(x - watch.x) > 2 or math.abs(y - watch.y) > 2 then
+      if w == watch.w and h == watch.h and not watch.moving then
+        watch.moving = true
+        local slot = slot_of(win.address)
+        if slot ~= "none" and slot ~= "max" then
+          local cx, cy = xy(hl.get_cursor_pos())
+          if cx then hl.exec_cmd(BIN .. "win-snap unsnap " .. math.floor(cx) .. " " .. math.floor(cy)) end
+        end
+      end
+      watch.x, watch.y, watch.w, watch.h = x, y, w, h
+      watch.quiet = 0
+    end
+    if watch.quiet >= (watch.moving and STALL_MS or IDLE_MS) then stop() end
+  end
+
+  timer = hl.timer(tick, { timeout = TICK, type = "repeat" })
+  timer:set_enabled(false)
+
+  hl.on("window.active", function(win)
+    if watch and watch.moving and win and win.address == watch.addr then return finish() end
+    local x, y, w, h = geometry(win)
+    if not x then return stop() end
+    watch = { addr = win.address, x = x, y = y, w = w, h = h, sx = x, sy = y, moving = false, quiet = 0 }
+    timer:set_enabled(true)
+  end)
+
+  -- Drags that don't start on the title bar (Super + drag) end on a release.
+  hl.bind("mouse:272", function()
+    if watch and watch.moving then finish() end
+  end, { release = true, non_consuming = true, ignore_mods = true })
 end
 
 -- ── Touchpad: no workspace swipes on a one-desktop setup ─────────────
