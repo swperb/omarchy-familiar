@@ -77,7 +77,7 @@ cp -a "$SRC/bin" "$SRC/shims" "$SHARE/"
 chmod +x "$SHARE"/bin/*
 
 # ── Shell plugins: Start, taskbar, overflow tray, Quick Settings ─────
-say "Installing taskbar, Start menu, tray and Quick Settings"
+say "Installing taskbar, Start menu, tray, Quick Settings and snap preview"
 mkdir -p "$OMA/plugins"
 for plugin in "$SRC"/plugins/*/; do
   id=$(basename "$plugin")
@@ -128,7 +128,11 @@ dock_pinned=$(jq -c '.dock.pinned // ["folio","omarchy-browser","omarchy-termina
 tmp=$(mktemp "$SHELL_JSON.XXXXXX")
 jq --argjson pinned "$dock_pinned" -f "$SRC/lib/layout.jq" "$SHELL_JSON" >"$tmp" && mv "$tmp" "$SHELL_JSON" || { rm -f "$tmp"; die "Couldn't update $SHELL_JSON"; }
 
+# The shell only notices new plugin folders on a rescan.
+omarchy-shell -q shell rescanPlugins
+sleep 1
 omarchy plugin enable familiar.start >/dev/null 2>&1 || warn "Couldn't enable the Start menu plugin."
+omarchy plugin enable familiar.snap >/dev/null 2>&1 || warn "Couldn't enable the snap preview."
 # The Start menu opens Omarchy's own menu for settings; make sure it's on,
 # unless a clone of it replaces it.
 if jq -e '(.disabledPlugins // []) | index("omarchy.menu")' "$SHELL_JSON" >/dev/null \

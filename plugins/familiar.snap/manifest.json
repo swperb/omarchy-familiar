@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "familiar.snap",
+  "name": "Snap preview",
+  "version": "1.0.0",
+  "author": "omarchy-familiar",
+  "description": "Shows where a dragged window will snap before you let go.",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

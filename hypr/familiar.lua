@@ -87,7 +87,7 @@ if on(familiar_snap_drag) then
   local CORNER = 100      -- px along an edge from a corner that counts as the corner
   local TICK = 40         -- ms between checks while watching
   local IDLE_MS = 1500    -- stop watching a focused window that hasn't moved
-  local STALL_MS = 4000   -- stop watching a drag whose end we missed
+  local STALL_MS = 20000  -- stop watching a drag whose end we missed
   local STATE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/win-snap/"
   local watch = nil
   local timer
@@ -129,6 +129,40 @@ if on(familiar_snap_drag) then
     return nil
   end
 
+  -- The work area a zone covers on the monitor under the pointer, for the
+  -- preview outline (the snap itself is placed by win-snap).
+  local function zone_rect(zone)
+    local m = hl.get_monitor_at_cursor()
+    if not m then return nil end
+    local scale = m.scale or 1
+    local w, h = m.width / scale, m.height / scale
+    if m.transform and m.transform % 2 == 1 then w, h = h, w end
+    local r = type(m.reserved) == "table" and m.reserved or {}
+    local rl, rt = r.left or r[1] or 0, r.top or r[2] or 0
+    local rr, rb = r.right or r[3] or 0, r.bottom or r[4] or 0
+    local ax, ay, aw, ah = m.x + rl, m.y + rt, w - rl - rr, h - rt - rb
+    local hw, hh = aw / 2, ah / 2
+    local rects = {
+      left = { ax, ay, hw, ah }, right = { ax + hw, ay, hw, ah }, max = { ax, ay, aw, ah },
+      tl = { ax, ay, hw, hh }, tr = { ax + hw, ay, hw, hh },
+      bl = { ax, ay + hh, hw, hh }, br = { ax + hw, ay + hh, hw, hh },
+    }
+    return rects[zone]
+  end
+
+  -- Show the outline for a zone, or hide it for nil. Only on a change.
+  local function preview(zone)
+    if not watch or watch.zone == zone then return end
+    watch.zone = zone
+    local rect = zone and zone_rect(zone)
+    if rect then
+      hl.exec_cmd(string.format("omarchy-shell -q familiar.snap show %d %d %d %d",
+        math.floor(rect[1]), math.floor(rect[2]), math.floor(rect[3]), math.floor(rect[4])))
+    else
+      hl.exec_cmd("omarchy-shell -q familiar.snap hide")
+    end
+  end
+
   local function geometry(win)
     if not win or not win.floating or (win.fullscreen and win.fullscreen ~= 0) then return nil end
     local x, y = xy(win.at)
@@ -138,6 +172,7 @@ if on(familiar_snap_drag) then
   end
 
   local function stop()
+    if watch and watch.zone then hl.exec_cmd("omarchy-shell -q familiar.snap hide") end
     watch = nil
     if timer then timer:set_enabled(false) end
   end
@@ -175,6 +210,10 @@ if on(familiar_snap_drag) then
       end
       watch.x, watch.y, watch.w, watch.h = x, y, w, h
       watch.quiet = 0
+    end
+    if watch.moving then
+      local cx, cy = xy(hl.get_cursor_pos())
+      if cx then preview(zone_at(cx, cy)) end
     end
     if watch.quiet >= (watch.moving and STALL_MS or IDLE_MS) then stop() end
   end
